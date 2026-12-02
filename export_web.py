@@ -8,7 +8,8 @@ OUT = os.path.join(HERE, "web", "items.json")
 STATS = ["agility", "strength", "stamina", "intellect", "spirit", "attack_power",
          "ranged_attack_power", "hit", "crit", "haste", "spell_power", "healing",
          "spell_damage", "mp5", "defense", "dodge", "parry", "block", "block_value",
-         "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res"]
+         "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res",
+         "expertise"]
 FIELDS = ["id", "name", "q", "ilvl", "req", "ic", "sub", "slot", "mask", "bind", "uniq",
           "speed", "min", "max", "dps", "approx", "armor", "st", "other", "fx", "set", "rep",
           "desc", "sell", "src", "srcTypes", "lvl", "est", "startsQuest"]

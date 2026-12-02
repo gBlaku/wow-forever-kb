@@ -5,6 +5,7 @@ Data source: the game's own DB2 tables, exported as CSV by wago.tools
 Then rebuild with:                  python build_db.py
 """
 import csv
+import json
 import math
 import os
 import re
@@ -52,11 +53,28 @@ STATS = {0: "mana", 1: "health", 3: "agility", 4: "strength", 5: "intellect",
          47: "spell_penetration", 48: "block_value", 49: "mastery",
          50: "bonus_armor", 51: "fire_res", 52: "frost_res", 53: "holy_res",
          54: "shadow_res", 55: "nature_res", 56: "arcane_res"}
+# WoW Forever stat types that aren't columns, as the in-game tooltip words them. Checked against
+# Forever tooltips (e.g. Punchy's Punchers = Fist Weapons, Bladewind = Two-Handed Swords).
+OTHER_TEXT = {
+    83: "+{v} Weapon Damage", 84: "+{v} Holy spell damage", 85: "+{v} Fire spell damage",
+    86: "+{v} Nature spell damage", 87: "+{v} Frost spell damage", 88: "+{v} Shadow spell damage",
+    89: "+{v} Arcane spell damage", 90: "Increased Two-Handed Axes +{v}",
+    91: "Increased Two-Handed Maces +{v}", 92: "Increased Two-Handed Swords +{v}",
+    96: "Increased Daggers +{v}", 98: "Increased Fist Weapons +{v}", 112: "Herbalism +{v}",
+    113: "Mining +{v}", 114: "Skinning +{v}", 117: "Fishing +{v}",
+    119: "Reduces target Fire resistance by {v}", 121: "Reduces target Frost resistance by {v}",
+    124: "+{v} All Resistances", 127: "+{v} Attack Power against Demons",
+    128: "+{v} Attack Power against Undead", 131: "+{v} Attack Power against Beasts",
+    135: "+{v} spell damage against Demons", 136: "+{v} spell damage against Undead",
+}
+# Classic weapon skill on items still hidden in Forever: Forever reworked weapon skill.
+MELEE_SKILL_RE = re.compile(r"Increased (?:Two-handed |One-handed )?(?:Axes|Maces|Swords|Daggers|Fist Weapons|Polearms|Staves)", re.I)
+RANGED_SKILL_RE = re.compile(r"Increased (?:Bows|Guns|Crossbows|Thrown)", re.I)
 STAT_COLUMNS = ["agility", "strength", "stamina", "intellect", "spirit",
                 "attack_power", "ranged_attack_power", "hit", "crit", "haste",
                 "spell_power", "healing", "spell_damage", "mp5", "defense",
                 "dodge", "parry", "block", "block_value", "bonus_armor",
-                "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res"]
+                "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res", "expertise"]
 CLASSIC_STATS = {3: "agility", 4: "strength", 5: "intellect", 6: "spirit", 7: "stamina"}
 REP_RANKS = {0: "Hated", 1: "Hostile", 2: "Unfriendly", 3: "Neutral", 4: "Friendly",
              5: "Honored", 6: "Revered", 7: "Exalted"}
@@ -381,9 +399,11 @@ def main():
                 nm = STATS.get(stat, f"stat_{stat}")
                 if nm in STAT_COLUMNS:
                     r[nm] = (r.get(nm) or 0) + val
+                elif stat in OTHER_TEXT:
+                    other.append(OTHER_TEXT[stat].format(v=val))
                 else:
                     other.append(f"{nm} {val:+d}")
-        r["other_stats"] = ", ".join(other) or None
+        r["other_stats"] = " | ".join(other) or None
 
         # Weapon damage
         delay = int(sp["ItemDelay"])
@@ -432,8 +452,25 @@ def main():
                 sn = spell_names.get(sid)
                 text = sn["Name_lang"] if sn else f"spell {sid}"
             effs.append(f"{TRIGGER.get(int(e['TriggerType']), 'Effect')}: {text}")
+        if cl and MELEE_SKILL_RE.search(" ".join(effs)):
+            effs.append("Note: Classic weapon skill. WoW Forever reworked weapon skill (much smaller bonus) "
+                        "and some of these items now also reduce your chance to be Dodged or Parried "
+                        "(Expertise). Check Wowhead")
+        elif cl and RANGED_SKILL_RE.search(" ".join(effs)):
+            effs.append("Note: Classic weapon skill. WoW Forever reworked weapon skill; check Wowhead")
         r["effects"] = " | ".join(effs) or None
         rows.append(r)
+
+    # Hand-checked Forever tooltips for items Blizzard still hides (forever_overrides.json)
+    ov_path = os.path.join(HERE, "forever_overrides.json")
+    if os.path.exists(ov_path):
+        overrides = {int(k): v for k, v in json.load(open(ov_path, encoding="utf-8")).items()
+                     if not k.startswith("_")}
+        for r in rows:
+            o = overrides.get(r["id"])
+            if o:
+                r.update({k: v for k, v in o.items() if not k.startswith("_")})
+        print(f"Applied {len(overrides)} hand-checked overrides")
 
     cols = [c[1] for c in con.execute("PRAGMA table_info(items)")]
     con.executemany(f"INSERT INTO items ({','.join(cols)}) VALUES ({','.join('?'*len(cols))})",

@@ -232,11 +232,12 @@ select:focus-visible, input:focus-visible, button:focus-visible, .row:focus-visi
     attack_power: "Attack Power", ranged_attack_power: "Ranged Attack Power", hit: "Hit", crit: "Critical Strike", haste: "Haste",
     spell_power: "Spell Power", healing: "Healing", spell_damage: "Spell Damage", mp5: "Mana per 5 sec.", defense: "Defense",
     dodge: "Dodge", parry: "Parry", block: "Block", block_value: "Block Value", bonus_armor: "Armor",
-    fire_res: "Fire Resistance", frost_res: "Frost Resistance", nature_res: "Nature Resistance", shadow_res: "Shadow Resistance", arcane_res: "Arcane Resistance" };
+    fire_res: "Fire Resistance", frost_res: "Frost Resistance", nature_res: "Nature Resistance", shadow_res: "Shadow Resistance", arcane_res: "Arcane Resistance",
+    expertise: "Expertise (less Dodged/Parried)" };
   const STAT_SHORT = { agility: "Agi", strength: "Str", stamina: "Sta", intellect: "Int", spirit: "Spi", attack_power: "AP",
     ranged_attack_power: "RAP", hit: "Hit", crit: "Crit", haste: "Haste", spell_power: "SP", healing: "Heal", spell_damage: "SpDmg",
     mp5: "MP5", defense: "Def", dodge: "Dodge", parry: "Parry", block: "Block", block_value: "BlkVal", bonus_armor: "Armor",
-    fire_res: "FireR", frost_res: "FrostR", nature_res: "NatR", shadow_res: "ShadR", arcane_res: "ArcR" };
+    fire_res: "FireR", frost_res: "FrostR", nature_res: "NatR", shadow_res: "ShadR", arcane_res: "ArcR", expertise: "Exp" };
   const WHITE_STATS = new Set(["agility", "strength", "stamina", "intellect", "spirit", "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res"]);
   const ALWAYS_OK_SLOTS = new Set(["Neck", "Finger", "Trinket", "Back", "Shirt", "Tabard", "Held In Off-hand"]);
   const PRESETS = {
@@ -445,15 +446,17 @@ select:focus-visible, input:focus-visible, button:focus-visible, .row:focus-visi
     if (it.armor) L.push(`<div>${it.armor} Armor</div>`);
     const green = [];
     for (const [i, v] of it.st) {
-      const k = STATS[i], txt = `${v > 0 ? "+" : ""}${v} ${STAT_NAMES[k]}`;
+      const k = STATS[i], txt = k === "expertise"
+        ? `Reduces chance to be Dodged or Parried by ${(v / 10).toFixed(1)}%.`
+        : `${v > 0 ? "+" : ""}${v} ${STAT_NAMES[k]}`;
       if (WHITE_STATS.has(k)) L.push(`<div>${txt}</div>`); else green.push(txt);
     }
-    if (it.other) green.push(it.other);
+    if (it.other) for (const o of String(it.other).split(" | ")) green.push(o);
     if (it.mask > 0 && it.cl) L.push(`<div>Classes: ${esc(it.cl)}</div>`);
     if (it.req) L.push(`<div>Requires Level ${it.req}</div>`);
     if (it.rep) L.push(`<div>Requires ${esc(it.rep)}</div>`);
     if (it.startsQuest) L.push(`<div class="t-gold">This Item Begins a Quest</div>`);
-    for (const g of green) L.push(`<div class="t-green">Equip: +${esc(String(g).replace(/^\+/, ""))}</div>`);
+    for (const g of green) L.push(`<div class="t-green">Equip: ${esc(String(g))}</div>`);
     if (it.fx) for (const e of it.fx.split(" | ")) L.push(`<div class="t-green">${esc(e)}</div>`);
     if (it.set) L.push(`<div class="gap"></div><div class="t-set">Part of set: ${esc(it.set)}</div>`);
     if (it.desc) L.push(`<div class="gap"></div><div class="t-gold">"${esc(it.desc)}"</div>`);

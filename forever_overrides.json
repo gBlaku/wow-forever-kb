@@ -1,0 +1,11 @@
+{
+  "_about": "Hand-checked WoW Forever tooltips for items Blizzard still hides in the game files. Fields replace the Classic stand-in values. Add an item only after checking its Forever tooltip (Wowhead or in game).",
+  "14551": {
+    "_name": "Edgemaster's Handguards",
+    "_checked": "2026-12-02, Wowhead and foreverchanges.pro Forever tooltip",
+    "expertise": 10,
+    "other_stats": "+1 Weapon Damage | Increased Axes +1 | Increased Daggers +1 | Increased Swords +1",
+    "effects": null,
+    "estimated": 0
+  }
+}

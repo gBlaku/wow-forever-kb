@@ -136,6 +136,7 @@ python export_ai.py       # site/llms.txt + site/ai/ pages for AI assistants
 python query.py --class hunter --level 40 --slot one-hand
 python query.py --quests --class hunter --faction horde --level 40
 python query.py --name "Ravager"
+python query.py --effect "dodged or parried" --slot hands   # Expertise, weapon skill, any effect text
 ```
 
 Run `python query.py --help` for all options: class, level, slot, type, quality, stat, source,
@@ -159,6 +160,9 @@ to GitHub Pages.
   them anywhere yet.
 - **Classic data:** Forever kept the Classic required level on 99% and the primary stats on 88% of
   items visible in both. Treat `estimated` items as close, not exact.
+  Forever reworked weapon skill (smaller bonus, often plus Expertise), so Classic weapon skill on
+  hidden items is flagged. `forever_overrides.json` holds hand-checked Forever tooltips for hidden
+  items (add one only after checking it on Wowhead or in game).
 - **Class rules** follow Classic: Hunters and Shamans wear mail from 40, Warriors and Paladins wear
   plate from 40.
 - **Random enchantments** ("of the Monkey" and similar) aren't included in item stats.

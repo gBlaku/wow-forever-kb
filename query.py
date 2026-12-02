@@ -33,18 +33,22 @@ QUALITY = {"poor": 0, "common": 1, "uncommon": 2, "green": 2, "rare": 3, "blue":
 STAT_FIELDS = ["agility", "strength", "stamina", "intellect", "spirit", "attack_power",
                "ranged_attack_power", "hit", "crit", "haste", "spell_power", "healing",
                "spell_damage", "mp5", "defense", "dodge", "parry", "block", "block_value",
-               "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res"]
+               "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res", "arcane_res",
+               "expertise"]
 SHORT = {"agility": "Agi", "strength": "Str", "stamina": "Sta", "intellect": "Int",
          "spirit": "Spi", "attack_power": "AP", "ranged_attack_power": "RAP", "hit": "Hit",
          "crit": "Crit", "haste": "Haste", "spell_power": "SP", "healing": "Heal",
          "spell_damage": "SpellDmg", "mp5": "MP5", "defense": "Def", "dodge": "Dodge",
          "parry": "Parry", "block": "Block", "block_value": "BlockVal",
          "bonus_armor": "Armor", "fire_res": "FireRes", "frost_res": "FrostRes",
-         "nature_res": "NatRes", "shadow_res": "ShadowRes", "arcane_res": "ArcRes"}
+         "nature_res": "NatRes", "shadow_res": "ShadowRes", "arcane_res": "ArcRes",
+         "expertise": "Expertise"}
 
 
 def stats_text(r):
-    parts = [f"{r[f]:+d} {SHORT[f]}" for f in STAT_FIELDS if r[f]]
+    parts = [f"{r[f]:+d} {SHORT[f]}" for f in STAT_FIELDS if r[f] and f != "expertise"]
+    if r["expertise"]:
+        parts.append(f"Reduces chance to be Dodged or Parried by {r['expertise'] / 10:.1f}% (Expertise {r['expertise']})")
     if r["other_stats"]:
         parts.append(r["other_stats"])
     return ", ".join(parts)
@@ -167,6 +171,7 @@ def main():
     ap.add_argument("--stat", help="only items with this stat, e.g. agility, attack_power")
     ap.add_argument("--sort", default=None, help="dps, item_level, required_level or any stat (default: dps for weapons, item_level otherwise)")
     ap.add_argument("--name", help="search by name (substring)")
+    ap.add_argument("--effect", help="search stat and effect text, e.g. 'dodged or parried', 'Daggers'")
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--include-junk", action="store_true", help="include test/deprecated items")
     ap.add_argument("--sql", help="run raw SQL against the database")
@@ -217,6 +222,12 @@ def main():
     if a.type:
         where.append("subclass LIKE ?")
         params.append(f"%{a.type}%")
+    if a.effect:
+        cond = "(effects LIKE ? OR other_stats LIKE ?)"
+        if "dodge" in a.effect.lower() and "parr" in a.effect.lower():
+            cond = "(effects LIKE ? OR other_stats LIKE ? OR expertise > 0)"
+        where.append(cond)
+        params += [f"%{a.effect}%"] * 2
     if a.stat:
         if a.stat not in STAT_FIELDS:
             sys.exit(f"Unknown stat. Choose from: {', '.join(STAT_FIELDS)}")

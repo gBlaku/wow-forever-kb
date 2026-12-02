@@ -44,15 +44,15 @@ CASTER_OFFHAND = {"Priest", "Mage", "Warlock", "Druid", "Shaman", "Paladin"}
 # Rough per-point stat values for a typical damage/heal build of each class. They only
 # order the lists; the pages show every stat so the reader (or AI) can judge for a spec.
 W = {
-    "Warrior": dict(str=1.0, agi=0.7, sta=0.4, ap=0.5, crit=10, hit=10, defense=0.3, melee=3.0, ranged=0.5),
-    "Paladin": dict(str=1.0, int=0.7, sta=0.4, spi=0.2, sp=0.8, heal=0.5, ap=0.5, crit=8, mp5=1.0, melee=2.5),
+    "Warrior": dict(str=1.0, agi=0.7, sta=0.4, ap=0.5, crit=10, hit=10, exp=10, defense=0.3, melee=3.0, ranged=0.5),
+    "Paladin": dict(str=1.0, int=0.7, sta=0.4, spi=0.2, sp=0.8, heal=0.5, ap=0.5, crit=8, exp=6, mp5=1.0, melee=2.5),
     "Hunter": dict(agi=1.0, ap=0.5, rap=0.5, int=0.3, sta=0.3, crit=10, hit=10, melee=0.3, ranged=3.0),
-    "Rogue": dict(agi=1.0, str=0.5, ap=0.5, sta=0.3, crit=10, hit=10, melee=3.0, ranged=0.3),
+    "Rogue": dict(agi=1.0, str=0.5, ap=0.5, sta=0.3, crit=10, hit=10, exp=10, melee=3.0, ranged=0.3),
     "Priest": dict(int=1.0, spi=0.8, sp=0.9, heal=0.6, sta=0.3, mp5=1.0, crit=5),
-    "Shaman": dict(int=0.8, str=0.6, agi=0.4, sp=0.8, heal=0.5, ap=0.4, sta=0.3, mp5=0.8, crit=8, melee=2.0),
+    "Shaman": dict(int=0.8, str=0.6, agi=0.4, sp=0.8, heal=0.5, ap=0.4, sta=0.3, mp5=0.8, crit=8, exp=6, melee=2.0),
     "Mage": dict(int=1.0, sp=1.0, spi=0.4, sta=0.3, crit=10, hit=10),
     "Warlock": dict(int=0.8, sta=0.6, sp=1.0, spi=0.3, crit=8, hit=10),
-    "Druid": dict(int=0.7, agi=0.6, str=0.6, spi=0.5, sp=0.8, heal=0.5, sta=0.4, ap=0.4, mp5=0.8, crit=8),
+    "Druid": dict(int=0.7, agi=0.6, str=0.6, spi=0.5, sp=0.8, heal=0.5, sta=0.4, ap=0.4, mp5=0.8, crit=8, exp=6),
 }
 STAT_LABEL = [("agility", "Agi"), ("strength", "Str"), ("stamina", "Sta"), ("intellect", "Int"),
               ("spirit", "Spi"), ("attack_power", "AP"), ("ranged_attack_power", "RAP"), ("hit", "Hit"),
@@ -61,6 +61,7 @@ STAT_LABEL = [("agility", "Agi"), ("strength", "Str"), ("stamina", "Sta"), ("int
               ("parry", "Parry"), ("block", "Block"), ("block_value", "Block value"),
               ("bonus_armor", "Armor"), ("fire_res", "Fire res"), ("frost_res", "Frost res"),
               ("nature_res", "Nature res"), ("shadow_res", "Shadow res"), ("arcane_res", "Arcane res")]
+EXP_TEXT = "Reduces chance to be Dodged or Parried by {:.1f}%"
 SLOT_ORDER = ["Main hand", "Off hand", "Two-hand", "Ranged", "Head", "Neck", "Shoulder", "Back", "Chest",
               "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket"]
 
@@ -71,6 +72,8 @@ def slug(s):
 
 def stat_line(it):
     parts = [f"{it[k]:+d} {lbl}" for k, lbl in STAT_LABEL if it.get(k)]
+    if it.get("expertise"):
+        parts.append(EXP_TEXT.format(it["expertise"] / 10) + f" (Expertise {it['expertise']})")
     if it.get("other_stats"):
         parts.append(it["other_stats"])
     return ", ".join(parts)
@@ -116,7 +119,8 @@ def score(it, cls, slot_group):
          + w.get("crit", 0) * ((it.get("crit") or 0) / 10
                                + (fx["spell_crit"] if cls in CASTERS else fx["crit"]))
          + w.get("hit", 0) * ((it.get("hit") or 0) / 10
-                              + (fx["spell_hit"] if cls in CASTERS else fx["hit"])))
+                              + (fx["spell_hit"] if cls in CASTERS else fx["hit"]))
+         + w.get("exp", 0) * (it.get("expertise") or 0) / 10)
     if it.get("dps"):
         if slot_group == "Ranged":
             s += w.get("ranged", 0) * it["dps"]
@@ -524,6 +528,41 @@ def main():
     L.append(f"- [Craftsman's Writs]({BASE}ai/quest-starters/craftsmans-writs.md) ({len(writs)} items)")
     write("ai/quest-starters.md", "\n".join(L) + footer)
 
+    # ------------------------------------------------------------ expertise / weapon skill
+    def exp_line(it, note=""):
+        bits = [f"req {it['required_level'] or '-'}", it["quality_name"], f"{it['slot']} {it['subclass']}".strip()]
+        line = f"- **[{it['name']}]({item_url(it['id'])})** · [Wowhead]({WH}{it['id']}) ({', '.join(bits)})"
+        st = stat_line(it)
+        if st:
+            line += f". {st}"
+        line += f". Get: {short_source(it)[:120]}"
+        return line + note
+
+    slot_key = lambda i: (SLOT_ORDER.index(slot_group(i, "Warrior")) if slot_group(i, "Warrior") in SLOT_ORDER else 99,
+                          i["required_level"] or 0, i["name"])
+    with_exp = sorted([i for i in items.values() if i.get("expertise")
+                       or ("dodged or parried" in ((i.get("effects") or "") + (i.get("other_stats") or "")).lower()
+                           and i["slot"] != "Non-equippable" and not i.get("estimated"))], key=slot_key)
+    skill_now = sorted([i for i in items.values() if re.search(r"Increased [A-Za-z -]+ \+\d", i.get("other_stats") or "")
+                        and not i.get("expertise")], key=slot_key)
+    classic_skill = sorted([i for i in items.values() if i.get("estimated")
+                            and "Classic weapon skill" in (i.get("effects") or "")], key=slot_key)
+    L = ["# Expertise and weapon skill: \"Reduces chance to be Dodged or Parried\"", "",
+         "WoW Forever added Expertise: each 10 Expertise reduces the chance your melee attacks are dodged "
+         "or parried by 1.0% (tooltip: \"Reduces chance to be Dodged or Parried by 1.0%\"). It doesn't help "
+         "ranged attacks. Forever also cut weapon skill bonuses (e.g. Edgemaster's Handguards went from +7 "
+         "to +1 Axes/Daggers/Swords and gained 1.0% Expertise). Set bonuses with this effect are listed on "
+         "item pages.", "",
+         f"## Items with Expertise ({len(with_exp)})", ""]
+    L += [exp_line(i) for i in with_exp] or ["None in the data."]
+    L += ["", f"## Items with a Forever weapon skill bonus ({len(skill_now)})", ""]
+    L += [exp_line(i) for i in skill_now] or ["None in the data."]
+    L += ["", f"## Hidden items that had weapon skill in Classic ({len(classic_skill)})",
+          "Blizzard still hides these in Forever, so the stats shown are Classic. Some of them now have "
+          "Expertise (like Edgemaster's Handguards). Check each Wowhead link.", ""]
+    L += [exp_line(i) for i in classic_skill] or ["None."]
+    write("ai/expertise.md", "\n".join(L) + footer)
+
     # ------------------------------------------------------------ llms.txt
     L = ["# WoW Forever Armory",
          "",
@@ -544,6 +583,8 @@ def main():
          "3b. Hidden or item-started quests (\"This Item Begins a Quest\"): open " + f"{BASE}ai/quest-starters.md"
          + " and pick the level range. New WoW Forever ones don't have a zone in the data, so match by "
          "level and name and check the Wowhead quest link.",
+         "3c. Expertise, weapon skill or \"reduces chance to be Dodged or Parried\": open "
+         + f"{BASE}ai/expertise.md" + ".",
          "4. Rankings use rough stat values for a typical build. Adjust for the player's spec, faction "
          "(quest rewards show Alliance/Horde/Both) and what they can realistically get. Prefer items "
          "with a known source. Hunters care most about their ranged weapon; melee weapons are mainly "
@@ -559,6 +600,7 @@ def main():
     L += [f"- [{c}]({BASE}ai/{c.lower()}.md): weapon/armor rules and links to levels 1-60" for c in CLASSES]
     L += ["", "## Zones and dungeons", "", f"- [All zones, dungeons and raids with notable loot]({BASE}ai/zones.md)",
           f"- [Items that begin a quest (hidden quests), by level]({BASE}ai/quest-starters.md)",
+          f"- [Expertise and weapon skill items (\"reduces chance to be Dodged or Parried\")]({BASE}ai/expertise.md)",
           "", "## Find an item by name", ""]
     L += [f"- [{k.upper() if k != '0' else '0-9 and symbols'}]({BASE}ai/names/{k}.md)" for k in letters]
     L += ["", "## Raw data (for code, not for reading)", "",
